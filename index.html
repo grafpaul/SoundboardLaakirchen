@@ -1,0 +1,1204 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Soundboard – Spieltag-Schnellmodus + UI anpassen</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --muted:#232837; --text:#e6e9f0; --soft:#a9b3c9; --accent:#4da3ff; --accent2:#68e0a6; --warn:#f7c948; --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+    background:linear-gradient(180deg,#0b0d12, #111520 120%);
+    color:var(--text);
+  }
+  /* iOS Anti-Autozoom in Inputs */
+  input, textarea, select { font-size:16px; }
+
+  .wrap{max-width:1100px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:12px}
+  h1{font-size:1.35rem; margin:0 0 6px 0; font-weight:700; letter-spacing:.2px}
+
+  .row{display:grid; gap:8px}
+  .row.grid2{grid-template-columns: 1.2fr 2fr}
+  .row.opts{grid-template-columns: auto auto auto auto 1fr}
+  .row.actions3{grid-template-columns: repeat(3,auto); align-items:end; gap:8px}
+  .row.data3{grid-template-columns: repeat(3,auto); align-items:end; gap:8px}
+  .row.shuffle{grid-template-columns: 1fr auto; align-items:center}
+  .row.search{grid-template-columns: 1fr auto}
+
+  @media (max-width:900px){
+    .row.grid2{grid-template-columns: 1fr}
+    .row.opts{grid-template-columns: 1fr 1fr}
+    .row.actions3{grid-template-columns: 1fr 1fr 1fr}
+    .row.data3{grid-template-columns: 1fr 1fr 1fr}
+    .row.shuffle{grid-template-columns: 1fr; row-gap:6px}
+    .row.search{grid-template-columns: 1fr auto}
+  }
+
+  label{font-size:.85rem; color:var(--soft); display:block; margin-bottom:6px}
+  input[type="text"], input[type="search"], input[type="number"], textarea{
+    width:100%; padding:9px 11px; border-radius:10px; border:1px solid #2a3042; background:#141824; color:var(--text); outline:none;
+  }
+  textarea{min-height:40px; resize:vertical}
+  input:disabled, textarea:disabled{opacity:.55; cursor:not-allowed}
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    padding:9px 12px; border-radius:12px; border:1px solid #2a3042; background:linear-gradient(180deg,#1b2131,#161b28);
+    color:var(--text); cursor:pointer; user-select:none; text-decoration:none; font-weight:600; letter-spacing:.2px;
+    transition:transform .06s ease, box-shadow .2s ease, border-color .2s ease;
+    box-shadow:0 2px 8px rgba(0,0,0,.25);
+  }
+  .btn[disabled]{opacity:.5; cursor:not-allowed; transform:none !important; filter:grayscale(.15)}
+  .btn:hover{transform:translateY(-1px); border-color:#3b425a}
+  .btn:active{transform:translateY(0)}
+  .btn.primary{background:linear-gradient(180deg,#1e2b46,#18243a); border-color:#2f4368}
+  .btn.green{background:linear-gradient(180deg,#1b2d26,#16271f); border-color:#2c5747}
+  .btn.warn{background:linear-gradient(180deg,#2a2617,#221f13); border-color:#6a5b2a; color:#ffe9a7}
+  .btn.danger{background:linear-gradient(180deg,#311d22,#2a1820); border-color:#6e2b3c}
+  .btn.small{padding:8px 10px; font-size:.92rem; border-radius:10px}
+  .btn.xs{padding:6px 8px; font-size:.86rem; border-radius:9px; min-width:32px; height:34px}
+  .btn.icon{width:34px; padding:0}
+  .btn.ghost{background:transparent; border-color:#2a3042}
+  .btn.big{padding:12px 16px; font-size:1rem; border-radius:12px}
+  .btn.pill{border-radius:999px; padding:10px 14px}
+  .btn.toggle.active{border-color:#2f4368; box-shadow:0 0 0 2px rgba(77,163,255,.25) inset; background:linear-gradient(180deg,#233454,#1a2741)}
+
+  .inlineBtns{display:flex; gap:8px; flex-wrap:nowrap; overflow:auto; padding-bottom:2px}
+  .card{
+    background:linear-gradient(180deg,#151a24,#10141e);
+    border:1px solid #242a3d; border-radius:12px; padding:8px 10px;
+    display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:center;
+    box-shadow:0 2px 10px rgba(0,0,0,.22);
+  }
+  #list{display:flex; flex-direction:column; gap:6px}
+  .meta{min-width:0}
+  .line{display:flex; align-items:center; gap:8px; min-width:0}
+  .title{font-weight:700; letter-spacing:.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.95rem}
+  .badge{font-size:.72rem; padding:2px 8px; border-radius:999px; border:1px solid #2f4368; background:#17213a; color:#bcd1ff}
+  .src{font-size:.8rem; color:#a9b3c9; word-break:break-all; margin-top:2px}
+  .error{font-size:.78rem; color:#ff9aa8; margin-top:2px}
+  .actions{display:flex; gap:6px; flex-wrap:wrap; justify-self:end}
+
+  .banner{
+    display:none; padding:10px 12px; border-radius:12px; background:linear-gradient(180deg,#2a2230,#221c28);
+    border:1px dashed #7a4f8a; color:#e7d4f1; box-shadow:0 2px 8px rgba(0,0,0,.25);
+  }
+  .banner.show{display:block}
+  footer{opacity:.6; font-size:.8rem; text-align:center; padding:6px}
+
+  /* Kompaktmodus */
+  #list.compact .card{padding:6px 8px; border-radius:10px}
+  #list.compact .title{font-size:.92rem}
+  #list.compact .src{display:none}
+  #list.compact .btn.xs{height:32px; min-width:32px}
+
+  /* Hervorhebung "Aktuell" */
+  .card.playing{border-color:#3b72ff; background:linear-gradient(180deg,#17213a,#11182a)}
+
+  /* iOS overlay */
+  #iosOverlay{
+    position:fixed; inset:0; background:rgba(10,12,18,.9);
+    display:none; align-items:center; justify-content:center; z-index:9999; backdrop-filter:blur(6px);
+  }
+  #iosOverlay .panel{
+    width:min(560px,92vw); background:linear-gradient(180deg,#161a24,#121621); border:1px solid #2a3145; border-radius:16px; padding:22px;
+    text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.5)
+  }
+  #iosOverlay h2{margin:0 0 10px 0}
+  #iosOverlay p{color:#c7d0e6; margin:0 0 14px 0}
+
+  .switch{display:flex; align-items:center; gap:8px}
+  .switch input{width:18px;height:18px}
+  .stack{display:flex; gap:8px; flex-wrap:wrap; align-items:end}
+  .grow{flex:1 1 auto}
+  .nowrap{white-space:nowrap}
+
+  /* Tabs (Ordner) + Headertools */
+  .tabbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between}
+  .tabgroup{display:flex; gap:8px; flex-wrap:wrap}
+  .tab{padding:8px 12px; border-radius:999px; border:1px solid #2a3042; background:#131827; cursor:pointer; user-select:none; font-weight:600}
+  .tab.active{border-color:#3b72ff; box-shadow:0 0 0 2px rgba(77,163,255,.25) inset; background:#17213a}
+  .headertools{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+
+  /* UI-Anpassen Panel */
+  #uiPanel{
+    position:fixed; top:14px; right:14px; z-index:999;
+    display:none; width:min(320px, 92vw);
+    background:linear-gradient(180deg,#161a24,#121621);
+    border:1px solid #2a3145; border-radius:14px; padding:12px;
+    box-shadow:0 12px 40px rgba(0,0,0,.45); color:#d9e1ff; font-size:.95rem;
+  }
+  #uiPanel h3{margin:0 0 8px 0; font-size:1rem}
+  #uiPanel .grid{display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:center}
+  #uiPanel .rowline{display:flex; justify-content:space-between; align-items:center; gap:8px}
+  #uiPanel label{margin:0; color:#c1caf0; font-size:.9rem}
+  #uiPanel .close{position:absolute; top:6px; right:8px}
+  #uiPanel .hint{font-size:.82rem; color:#9fb1ff; margin-top:8px}
+
+  /* Suche & Hinweise */
+  .muted{color:#a9b3c9}
+  .hintUpload{font-size:.82rem; color:#b8c1db; margin-top:4px}
+</style>
+</head>
+<body>
+<div id="iosOverlay" aria-hidden="true">
+  <div class="panel">
+    <h2>Audio aktivieren</h2>
+    <p>iOS benötigt eine Freigabe, bevor Töne abgespielt werden können.</p>
+    <button class="btn primary" id="btnEnableAudio">Jetzt aktivieren</button>
+    <p class="hint" style="margin-top:10px; font-size:.85rem; color:#9fb1ff">Nur auf iPhone/iPad nötig. Am Desktop wird kein Overlay gezeigt.</p>
+  </div>
+</div>
+
+<div class="wrap">
+  <header>
+    <h1>⚡ Soundboard</h1>
+
+    <div class="tabbar" role="tablist" aria-label="Ordner">
+      <div class="tabgroup" id="folderTabs">
+        <div class="tab active" data-folder="Allgemein" role="tab" tabindex="0">Allgemein</div>
+        <div class="tab" data-folder="Heim" role="tab" tabindex="0">Heim</div>
+        <div class="tab" data-folder="Gast" role="tab" tabindex="0">Gast</div>
+      </div>
+      <div class="headertools">
+        <button id="btnSpieltag" class="btn pill toggle" title="Blendet Admin-Bereiche aus, nur Bedienung">⚽ Spieltag</button>
+        <button id="btnCustomize" class="btn pill ghost" title="Anpassen, was im Spieltag sichtbar bleibt">⚙ UI anpassen</button>
+      </div>
+    </div>
+
+    <div id="corsBanner" class="banner">
+      <strong>Hinweis zu CORS & iOS:</strong> Bei externen Links (z. B. Dropbox) kann iOS Lautstärke-Fades ignorieren.
+      <span class="nowrap">Empfehlung: <strong>„Aus Datei hinzufügen“</strong></span> nutzen, dann sind Fades zuverlässig.
+    </div>
+  </header>
+
+  <!-- UI-Anpassen Panel -->
+  <div id="uiPanel" role="dialog" aria-modal="true" aria-labelledby="uiPanelTitle">
+    <button class="btn xs ghost close" id="btnUIPanelClose">✖</button>
+    <h3 id="uiPanelTitle">UI im Spieltag</h3>
+    <div class="grid">
+      <label for="cbShowUploads">Uploads (Name + Dropbox-URLs)</label>
+      <input type="checkbox" id="cbShowUploads" />
+      <label for="cbShowActions">Aktionen (Hinzufügen / Demo / Datei)</label>
+      <input type="checkbox" id="cbShowActions" />
+      <label for="cbShowOptions">Optionen-Schalter (Nur ein Jingle / Loop / Kompakt)</label>
+      <input type="checkbox" id="cbShowOptions" />
+      <label for="cbShowFade">Fade-Dauer sichtbar</label>
+      <input type="checkbox" id="cbShowFade" />
+      <label for="cbShowData">Daten (Export / Import / Alles löschen)</label>
+      <input type="checkbox" id="cbShowData" />
+      <label for="cbShowCors">CORS-Hinweisbanner</label>
+      <input type="checkbox" id="cbShowCors" />
+    </div>
+    <div class="hint">Deine Auswahl wird gespeichert. Der „⚽ Spieltag“-Schalter blendet nach diesen Regeln aus.</div>
+  </div>
+
+  <!-- EINGABE-FELDER -->
+  <div class="row grid2" id="blockUploads">
+    <div class="stack">
+      <div class="grow">
+        <label for="nameInput">Name (optional – wird aus Dateiname/URL abgeleitet)</label>
+        <input id="nameInput" type="text" placeholder="z. B. Jingle 1" />
+        <div id="uploadHint" class="hintUpload" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="grow">
+        <label for="urlInput">Dropbox-URL(s) – mehrere Zeilen möglich (Teilen-Links werden automatisch umgewandelt)</label>
+        <textarea id="urlInput" placeholder="Eine oder mehrere Dropbox-URLs, jeweils eigene Zeile"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- AKTIONEN -->
+  <div class="row actions3" id="blockActions">
+    <button class="btn primary big" id="btnAddUrl" title="Nur im Ordner „Allgemein“ verfügbar">Hinzufügen (URL)</button>
+    <button class="btn big" id="btnBeep" title="Demo-Ton abspielen">Demo-Ton</button>
+    <button class="btn green big" id="btnAddFile" title="Nur im Ordner „Allgemein“ verfügbar">Aus Datei hinzufügen</button>
+  </div>
+
+  <!-- OPTIONEN (mit selektivem Ausblenden im Spieltag) -->
+  <div class="row opts" id="blockOptions">
+    <div class="switch" id="optSingleWrap">
+      <input id="chkSingle" type="checkbox" />
+      <label for="chkSingle">Nur ein Jingle gleichzeitig</label>
+    </div>
+    <div class="switch" id="optLoopWrap">
+      <input id="chkLoop" type="checkbox" />
+      <label for="chkLoop">Loop</label>
+    </div>
+    <div class="switch" id="optCompactWrap">
+      <input id="chkCompact" type="checkbox" />
+      <label for="chkCompact">Kompaktliste</label>
+    </div>
+    <div class="stack" id="optFadeWrap">
+      <div class="grow">
+        <label for="fadeInput">Fade-Dauer (s)</label>
+        <input id="fadeInput" type="number" step="0.1" min="0" value="2.0" />
+      </div>
+    </div>
+    <div style="align-self:center; text-align:right; color:#a9b3c9; font-size:.85rem">
+      Aktiver Ordner: <strong id="activeFolderLabel">Allgemein</strong>
+    </div>
+  </div>
+
+  <!-- DATEN -->
+  <div class="row data3" id="blockData">
+    <button class="btn" id="btnExport" title="Liste exportieren">Export</button>
+    <button class="btn" id="btnImport" title="Liste importieren">Import</button>
+    <button class="btn warn" id="btnClearAll" title="Alle Einträge löschen">Alles löschen</button>
+  </div>
+
+  <!-- SHUFFLE-LEISTE (direkt über der Suche) -->
+  <div class="row shuffle" id="blockShuffle">
+    <div class="inlineBtns" style="flex-wrap:wrap">
+      <button class="btn big primary pill" id="btnRandom" title="Zufälligen Jingle aus der Liste abspielen (ohne Wiederholung)">▶︎ Shuffle</button>
+      <button class="btn big pill" id="btnStopGlobal" title="Aktuellen Jingle stoppen (mit Fade)">⏹ Fade-Out</button>
+      <button class="btn big pill" id="btnShuffleReset" title="Shuffle-Beutel auf aktuellen Filter zurücksetzen">Shuffle zurücksetzen</button>
+    </div>
+    <div style="justify-self:end; align-self:center; color:#a9b3c9; font-size:.95rem">
+      <span id="shuffleStatus">Rest: 0</span>
+    </div>
+  </div>
+
+  <!-- SUCHE (direkt über der Liste) -->
+  <div class="row search" id="searchRow">
+    <div>
+      <label for="searchInput">Schnellsuche (Name oder Quelle) – „/” fokussiert, „Esc” leert</label>
+      <input id="searchInput" type="search" placeholder="Tippen zum Filtern …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+    </div>
+    <div style="align-self:end">
+      <button class="btn ghost" id="btnClearSearch" title="Suche löschen">✖</button>
+    </div>
+  </div>
+
+  <!-- LISTE -->
+  <div id="list"></div>
+
+  <footer>Uploads sind nur im Ordner <strong>„Allgemein“</strong> möglich. Von dort per <strong>H</strong>/<strong>G</strong> in Unterordner aufnehmen. Offline & via <code>file://</code>; Persistenz mit localStorage + IndexedDB.</footer>
+
+  <input id="fileInput" type="file" accept=".mp3,.m4a,.aac,.wav,.flac,.ogg,audio/*" multiple style="display:none" />
+</div>
+
+<script>
+(function(){
+  // --- Keys ---
+  var LS_SOUNDS  = 'soundboard_sounds_v4';
+  var LS_OPTS    = 'soundboard_opts_v3';
+  var LS_SHUFFLE = 'soundboard_shuffle_v1';
+  var LS_UI      = 'soundboard_ui_v1';
+  var FOLDERS    = ['Allgemein','Heim','Gast'];
+
+  // --- Helpers ---
+  function clamp(v,min,max){ return Math.min(max, Math.max(min, v)); }
+  function cssEscape(str){ return String(str).replace(/"/g,'\\"'); }
+  function blink(el){ var old=el.style.outline; el.style.outline='2px solid var(--danger)'; setTimeout(function(){el.style.outline=old;}, 400); }
+  function flashInfo(t){ try{ console.log(t);}catch(e){} }
+  function normalizeText(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+  function loadJSON(key, fallback){
+    try{ var t = localStorage.getItem(key); if(!t){ return fallback; } return JSON.parse(t); }catch(e){ return fallback; }
+  }
+  function saveJSON(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+
+  // --- State ---
+  var sounds = loadJSON(LS_SOUNDS, migratePrev() || []);
+  var options = loadJSON(LS_OPTS, { single:true, loop:false, fade:2.0, compact:true, activeFolder:'Allgemein' });
+  var shuffleState = loadJSON(LS_SHUFFLE, { Allgemein:[], Heim:[], Gast:[] });
+
+  var uiState = loadJSON(LS_UI, {
+    spieltag:false,
+    prefs:{ uploads:false, actions:false, options:false, fade:true, data:false, cors:false }
+  });
+
+  var migrated = false;
+  for (var i=0;i<sounds.length;i++){
+    if (!sounds[i].folders || !sounds[i].folders.length){ sounds[i].folders=['Allgemein']; migrated=true; }
+  }
+  if (migrated) saveJSON(LS_SOUNDS, sounds);
+  sanitizeShuffle();
+
+  var players = new Map();
+  var currentPlayingId = null;
+
+  // --- IndexedDB ---
+  var idbAvailable = !!window.indexedDB;
+  var dbPromise = null;
+  function openDB(){
+    if(!idbAvailable) return Promise.reject(new Error('IDB nicht verfügbar'));
+    if(dbPromise) return dbPromise;
+    dbPromise = new Promise(function(resolve,reject){
+      try{
+        var req = indexedDB.open('sb_audio_db',1);
+        req.onupgradeneeded = function(){ var db=req.result; if(!db.objectStoreNames.contains('files')) db.createObjectStore('files'); };
+        req.onsuccess = function(){ resolve(req.result); };
+        req.onerror = function(){ idbAvailable=false; reject(req.error||new Error('IDB Fehler')); };
+      }catch(e){ idbAvailable=false; reject(e); }
+    });
+    return dbPromise;
+  }
+  function idbPut(id, blob){
+    return openDB().then(function(db){
+      return new Promise(function(res,rej){
+        var tx = db.transaction('files','readwrite');
+        var r = tx.objectStore('files').put(blob,id);
+        r.onsuccess = function(){ res(); };
+        r.onerror = function(){ rej(r.error); };
+      });
+    });
+  }
+  function idbGet(id){
+    return openDB().then(function(db){
+      return new Promise(function(res,rej){
+        var tx = db.transaction('files','readonly');
+        var r = tx.objectStore('files').get(id);
+        r.onsuccess = function(){ res(r.result||null); };
+        r.onerror = function(){ rej(r.error); };
+      });
+    });
+  }
+  function idbDelete(id){
+    return openDB().then(function(db){
+      return new Promise(function(res,rej){
+        var tx = db.transaction('files','readwrite');
+        var r = tx.objectStore('files').delete(id);
+        r.onsuccess = function(){ res(); };
+        r.onerror = function(){ rej(r.error); };
+      });
+    })["catch"](function(){});
+  }
+  function idbClear(){
+    return openDB().then(function(db){
+      return new Promise(function(res,rej){
+        var tx = db.transaction('files','readwrite');
+        var r = tx.objectStore('files').clear();
+        r.onsuccess = function(){ res(); };
+        r.onerror = function(){ rej(r.error); };
+      });
+    })["catch"](function(){});
+  }
+
+  // --- iOS detection & AudioContext ---
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var iosOverlay = document.getElementById('iosOverlay');
+  var ctx = null;
+
+  if (isIOS) { iosOverlay.style.display='flex'; iosOverlay.setAttribute('aria-hidden','false'); }
+  else { iosOverlay.style.display='none'; iosOverlay.setAttribute('aria-hidden','true'); }
+
+  var btnEnableAudio = document.getElementById('btnEnableAudio');
+  if (btnEnableAudio){
+    btnEnableAudio.addEventListener('click', function(){
+      ensureAudioContext().then(function(){ try{ ctx.resume(); }catch(e){} iosOverlay.style.display='none'; iosOverlay.setAttribute('aria-hidden','true'); });
+    });
+  }
+
+  function ensureAudioContext(){
+    if (ctx) return Promise.resolve(ctx);
+    var C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return Promise.resolve(null);
+    try{ ctx = new C(); }catch(e){ ctx=null; }
+    return Promise.resolve(ctx);
+  }
+
+  // --- UI Elements ---
+  var listEl     = document.getElementById('list');
+  var fileInput  = document.getElementById('fileInput');
+  var corsBanner = document.getElementById('corsBanner');
+  var lblActiveFolder = document.getElementById('activeFolderLabel');
+  var uploadHint = document.getElementById('uploadHint');
+
+  var blockUploads  = document.getElementById('blockUploads');
+  var blockActions  = document.getElementById('blockActions');
+  var blockOptions  = document.getElementById('blockOptions');
+  var blockData     = document.getElementById('blockData');
+
+  var optSingleWrap  = document.getElementById('optSingleWrap');
+  var optLoopWrap    = document.getElementById('optLoopWrap');
+  var optCompactWrap = document.getElementById('optCompactWrap');
+  var optFadeWrap    = document.getElementById('optFadeWrap');
+
+  var nameInput  = document.getElementById('nameInput');
+  var urlInput   = document.getElementById('urlInput');
+
+  var chkSingle  = document.getElementById('chkSingle');
+  var chkLoop    = document.getElementById('chkLoop');
+  var chkCompact = document.getElementById('chkCompact');
+  var fadeInput  = document.getElementById('fadeInput');
+
+  var searchInput = document.getElementById('searchInput');
+  var btnClearSearch = document.getElementById('btnClearSearch');
+  var btnRandom = document.getElementById('btnRandom');
+  var btnStopGlobal = document.getElementById('btnStopGlobal');
+  var btnShuffleReset = document.getElementById('btnShuffleReset');
+  var shuffleStatusEl = document.getElementById('shuffleStatus');
+
+  var btnSpieltag = document.getElementById('btnSpieltag');
+  var btnCustomize= document.getElementById('btnCustomize');
+  var uiPanel     = document.getElementById('uiPanel');
+  var btnUIPanelClose = document.getElementById('btnUIPanelClose');
+
+  var cbShowUploads = document.getElementById('cbShowUploads');
+  var cbShowActions = document.getElementById('cbShowActions');
+  var cbShowOptions = document.getElementById('cbShowOptions');
+  var cbShowFade    = document.getElementById('cbShowFade');
+  var cbShowData    = document.getElementById('cbShowData');
+  var cbShowCors    = document.getElementById('cbShowCors');
+
+  // iOS-Upload-Fix
+  if (isIOS) {
+    try{ fileInput.removeAttribute('accept'); }catch(e){}
+    try{ fileInput.setAttribute('accept','*/*'); }catch(e){}
+  }
+
+  // Init options in UI
+  chkSingle.checked = !!options.single;
+  chkLoop.checked   = !!options.loop;
+  chkCompact.checked= !!options.compact;
+  fadeInput.value   = Number(options.fade!=null?options.fade:2.0).toFixed(1);
+  if (listEl) listEl.classList.toggle('compact', !!options.compact);
+  setActiveFolder(options.activeFolder || 'Allgemein', true);
+  updateAddEnabledUI();
+
+  chkSingle.addEventListener('change', function(){ options.single = !!chkSingle.checked; saveJSON(LS_OPTS, options); });
+  chkLoop.addEventListener('change',   function(){ options.loop   = !!chkLoop.checked;   saveJSON(LS_OPTS, options); updateLoopAll(); });
+  chkCompact.addEventListener('change',function(){ options.compact= !!chkCompact.checked; saveJSON(LS_OPTS, options); listEl.classList.toggle('compact', !!options.compact); });
+  fadeInput.addEventListener('input',  function(){ options.fade   = clamp(parseFloat(fadeInput.value)||2.0, 0, 60); saveJSON(LS_OPTS, options); });
+
+  // Tabs
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('#folderTabs .tab'));
+  tabs.forEach(function(tab){
+    tab.addEventListener('click', function(){ setActiveFolder(tab.dataset.folder); });
+    tab.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); setActiveFolder(tab.dataset.folder); }});
+  });
+
+  // Suche
+  var searchTerm = '';
+  function updateSearchButtons(){ btnClearSearch.style.visibility = searchTerm ? 'visible' : 'hidden'; }
+  searchInput.addEventListener('input', function(){ searchTerm = (searchInput.value||'').trim(); updateSearchButtons(); renderList(); updateShuffleStatus(); });
+  btnClearSearch.addEventListener('click', function(){ searchTerm=''; searchInput.value=''; updateSearchButtons(); renderList(); updateShuffleStatus(); searchInput.focus(); });
+  document.addEventListener('keydown', function(e){
+    var t = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    var typing = t==='input'||t==='textarea';
+    if (!typing && e.key === '/'){ e.preventDefault(); searchInput.focus(); }
+    if (e.key === 'Escape' && (document.activeElement === searchInput || searchTerm)){ e.preventDefault(); btnClearSearch.click(); }
+  });
+  updateSearchButtons();
+
+  // --- UI: Spieltag toggle + Panel ---
+  function saveUI(){ saveJSON(LS_UI, uiState); }
+  function applyUI(){
+    document.body.classList.toggle('spieltag', !!uiState.spieltag);
+    btnSpieltag.classList.toggle('active', !!uiState.spieltag);
+
+    var sp = uiState.prefs || {};
+
+    // Blocks sichtbar im Spieltag?
+    blockUploads.style.display = (uiState.spieltag && !sp.uploads) ? 'none' : '';
+    blockActions.style.display = (uiState.spieltag && !sp.actions) ? 'none' : '';
+    blockData.style.display    = (uiState.spieltag && !sp.data)    ? 'none' : '';
+
+    // Optionen: Schalter-Gruppe vs. Fade
+    var showOptSwitches = !uiState.spieltag || !!sp.options;
+    var showFade        = !uiState.spieltag ? true : !!sp.fade;
+
+    optSingleWrap.style.display  = showOptSwitches ? '' : 'none';
+    optLoopWrap.style.display    = showOptSwitches ? '' : 'none';
+    optCompactWrap.style.display = showOptSwitches ? '' : 'none';
+    optFadeWrap.style.display    = showFade ? '' : 'none';
+    // Options-Zeile bleibt sichtbar (enthält Ordnerlabel)
+
+    // CORS-Banner abhängig von Fallback + Preference
+    updateCorsBanner();
+  }
+
+  // Panel init
+  cbShowUploads.checked = !!uiState.prefs.uploads;
+  cbShowActions.checked = !!uiState.prefs.actions;
+  cbShowOptions.checked = !!uiState.prefs.options;
+  cbShowFade.checked    = (uiState.prefs.fade !== false); // default true
+  cbShowData.checked    = !!uiState.prefs.data;
+  cbShowCors.checked    = !!uiState.prefs.cors;
+
+  function panelChanged(){
+    uiState.prefs.uploads = !!cbShowUploads.checked;
+    uiState.prefs.actions = !!cbShowActions.checked;
+    uiState.prefs.options = !!cbShowOptions.checked;
+    uiState.prefs.fade    = !!cbShowFade.checked;
+    uiState.prefs.data    = !!cbShowData.checked;
+    uiState.prefs.cors    = !!cbShowCors.checked;
+    saveUI(); applyUI();
+  }
+  cbShowUploads.addEventListener('change', panelChanged);
+  cbShowActions.addEventListener('change', panelChanged);
+  cbShowOptions.addEventListener('change', panelChanged);
+  cbShowFade.addEventListener('change', panelChanged);
+  cbShowData.addEventListener('change', panelChanged);
+  cbShowCors.addEventListener('change', panelChanged);
+
+  btnCustomize.addEventListener('click', function(){
+    uiPanel.style.display = (uiPanel.style.display==='block') ? 'none' : 'block';
+  });
+  btnUIPanelClose.addEventListener('click', function(){ uiPanel.style.display='none'; });
+
+  btnSpieltag.addEventListener('click', function(){
+    uiState.spieltag = !uiState.spieltag;
+    saveUI(); applyUI();
+  });
+
+  // --- Buttons: Add/Export/Import etc. ---
+  document.getElementById('btnAddUrl').addEventListener('click', function(){
+    if (getActiveFolder()!=='Allgemein'){ alert('Hochladen nur im Ordner „Allgemein“.'); return; }
+    var name = (nameInput.value||'').trim();
+    var raw = (urlInput.value||'').trim();
+    if (!raw){ blink(urlInput); return; }
+    var list = raw.split(/[\r\n\t ]+/).map(function(s){return s.trim();}).filter(Boolean);
+    if (!list.length) return;
+
+    var newEntries = [];
+    for (var i=0;i<list.length;i++){
+      var normalized = normalizeDropboxLink(list[i]);
+      var bestName = (list.length===1 && name) ? name : (guessNameFromURL(normalized) || 'Unbenannt');
+      var id = genId();
+      newEntries.push({ id:id, name:bestName, source:normalized, type:'url', folders:['Allgemein'] });
+    }
+    sounds = newEntries.concat(sounds);
+    for (var j=0;j<newEntries.length;j++){ addToShuffleIfMissing('Allgemein', newEntries[j].id); }
+    saveJSON(LS_SOUNDS, sounds); saveJSON(LS_SHUFFLE, shuffleState);
+    renderList(); updateShuffleStatus();
+    if (list.length===1) nameInput.value='';
+  });
+
+  document.getElementById('btnAddFile').addEventListener('click', function(){
+    if (getActiveFolder()!=='Allgemein'){ alert('Hochladen nur im Ordner „Allgemein“.'); return; }
+    try{ if (fileInput.showPicker){ fileInput.showPicker(); return; } }catch(e){}
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', function(ev){
+    if (getActiveFolder()!=='Allgemein'){ return; }
+    var files = Array.prototype.slice.call(ev.target.files || []);
+    if (!files.length) return;
+
+    var newEntries = [];
+    var SIZE_THRESHOLD = 200*1024;
+
+    var p = Promise.resolve();
+    files.forEach(function(f){
+      p = p.then(function(){
+        var id = genId();
+        var displayName = f.name ? f.name.replace(/\.[^/.]+$/,'') : 'Upload';
+        if (idbAvailable && f.size > SIZE_THRESHOLD){
+          return idbPut(id, f).then(function(){
+            newEntries.push({ id:id, name:displayName, source:'idb:'+id, type:'data', folders:['Allgemein'] });
+          })["catch"](function(){
+            return fileToDataURL(f).then(function(dataUrl){
+              newEntries.push({ id:id, name:displayName, source:dataUrl, type:'data', folders:['Allgemein'] });
+            });
+          });
+        } else {
+          return fileToDataURL(f).then(function(dataUrl){
+            newEntries.push({ id:id, name:displayName, source:dataUrl, type:'data', folders:['Allgemein'] });
+          });
+        }
+      });
+    });
+
+    p.then(function(){
+      sounds = newEntries.concat(sounds);
+      for (var i=0;i<newEntries.length;i++){ addToShuffleIfMissing('Allgemein', newEntries[i].id); }
+      saveJSON(LS_SOUNDS, sounds); saveJSON(LS_SHUFFLE, shuffleState);
+      renderList(); updateShuffleStatus();
+      fileInput.value='';
+    });
+  });
+
+  document.getElementById('btnBeep').addEventListener('click', function(){
+    ensureAudioContext().then(function(){
+      try{ if (ctx && ctx.state==='suspended'){ ctx.resume(); } }catch(e){}
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var dur = 0.25;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.frequency.value = 880;
+      try{ gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(0.8, now + 0.03); gain.gain.exponentialRampToValueAtTime(0.0001, now + dur); }catch(e){}
+      osc.connect(gain).connect(ctx.destination);
+      try{ osc.start(now); osc.stop(now + dur + 0.02); }catch(e){}
+      osc.onended = function(){ try{osc.disconnect(); gain.disconnect();}catch(e){} };
+    });
+  });
+
+  document.getElementById('btnExport').addEventListener('click', function(){
+    var data = JSON.stringify({ sounds:sounds, options:options, shuffle:shuffleState }, null, 2);
+    var blob = new Blob([data], {type:'application/json'});
+    var href = URL.createObjectURL(blob);
+    var a = document.createElement('a'); a.href = href; a.download='soundboard-export.json'; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(href); a.remove(); }, 1000);
+    setTimeout(function(){ try{ window.prompt('JSON kopieren (Strg+C / ⌘C, dann Enter):', data); }catch(e){} }, 120);
+  });
+
+  document.getElementById('btnImport').addEventListener('click', function(){
+    var txt=''; try{ txt = window.prompt('Füge hier das zuvor exportierte JSON ein:', '') || ''; }catch(e){ txt=''; }
+    if (!txt.trim()) return;
+    try{
+      var obj = JSON.parse(txt);
+      if (Array.isArray(obj)) { sounds = obj; }
+      else if (obj && Array.isArray(obj.sounds)) {
+        sounds = obj.sounds;
+        if (obj.options){ options = Object.assign({single:true, loop:false, fade:2.0, compact:true, activeFolder:'Allgemein'}, obj.options); applyOptionsToUI(); }
+        if (obj.shuffle && typeof obj.shuffle==='object'){ shuffleState = Object.assign({Allgemein:[],Heim:[],Gast:[]}, obj.shuffle); }
+      } else { alert('Ungültiges Format.'); return; }
+      for (var i=0;i<sounds.length;i++){ if (!sounds[i].folders||!sounds[i].folders.length) sounds[i].folders=['Allgemein']; }
+      sanitizeShuffle();
+      saveJSON(LS_SOUNDS, sounds); saveJSON(LS_OPTS, options); saveJSON(LS_SHUFFLE, shuffleState);
+      renderList(); updateShuffleStatus();
+    }catch(e){ alert('JSON konnte nicht geparst werden.'); }
+  });
+
+  document.getElementById('btnClearAll').addEventListener('click', function(){
+    if (!confirm('Wirklich alle Einträge löschen?')) return;
+    stopAll(true);
+    sounds = [];
+    shuffleState = {Allgemein:[],Heim:[],Gast:[]};
+    currentPlayingId = null;
+    saveJSON(LS_SOUNDS, sounds); saveJSON(LS_SHUFFLE, shuffleState);
+    idbClear().then(function(){ renderList(); updateShuffleStatus(); });
+  });
+
+  btnRandom.addEventListener('click', function(){ randomPlay(); });
+  btnStopGlobal.addEventListener('click', function(){
+    var id = getCurrentPlayingId();
+    if (id) stopSound(id);
+  });
+  btnShuffleReset.addEventListener('click', function(){
+    var visible = getVisibleIDs();
+    shuffleState[getActiveFolder()] = visible.slice();
+    saveJSON(LS_SHUFFLE, shuffleState);
+    updateShuffleStatus();
+    flashInfo('Shuffle zurückgesetzt: '+visible.length+' Titel');
+  });
+
+  // --- Initial render + UI apply ---
+  renderList(); updateShuffleStatus(); applyUI();
+
+  // --- Core functions ---
+  function addCard(entry){
+    var s = entry;
+    var isPlaying = (currentPlayingId === s.id);
+    var card = document.createElement('div');
+    card.className = 'card' + (isPlaying ? ' playing' : '');
+    card.dataset.id = s.id;
+
+    var meta = document.createElement('div'); meta.className='meta';
+      var line = document.createElement('div'); line.className='line';
+      var title = document.createElement('span'); title.className='title'; title.textContent = s.name;
+      line.appendChild(title);
+      if (isPlaying){
+        var badge = document.createElement('span'); badge.className='badge'; badge.textContent='Aktuell';
+        line.appendChild(badge);
+      }
+
+      var src = document.createElement('div'); src.className='src';
+      src.textContent = s.type === 'data' ? '(lokale Datei gespeichert)' : s.source;
+
+      var infoErr = document.createElement('div'); infoErr.className='error';
+
+    meta.appendChild(line); meta.appendChild(src); meta.appendChild(infoErr);
+
+    var actions = document.createElement('div'); actions.className='actions';
+      var btnPlay = mkBtn('▶︎','primary xs icon','Play');
+      var btnStop = mkBtn('⏹','xs icon','Stop mit Fade');
+
+      // Ordner-Shortcuts (H/G kurz; Ordnernamen bleiben lang)
+      var folder = getActiveFolder();
+      if (folder==='Allgemein'){
+        if (s.folders.indexOf('Heim')<0){
+          var bH = mkBtn('H','ghost xs','In „Heim“ aufnehmen');
+          bH.addEventListener('click', function(){ addToFolder(s.id,'Heim'); });
+          actions.appendChild(bH);
+        }
+        if (s.folders.indexOf('Gast')<0){
+          var bG = mkBtn('G','ghost xs','In „Gast“ aufnehmen');
+          bG.addEventListener('click', function(){ addToFolder(s.id,'Gast'); });
+          actions.appendChild(bG);
+        }
+      } else if (folder==='Heim' || folder==='Gast'){
+        if (s.folders.indexOf(folder)>=0){
+          var bR = mkBtn('– Entfernen','ghost xs','Aus Ordner entfernen');
+          bR.addEventListener('click', function(){ removeFromFolder(s.id, folder); });
+          actions.appendChild(bR);
+        }
+      }
+      var btnDel  = mkBtn('✖','danger xs icon','Löschen');
+
+      actions.appendChild(btnPlay); actions.appendChild(btnStop); actions.appendChild(btnDel);
+
+    btnPlay.addEventListener('click', function(){ playSound(s.id, { viaRandom:false }); });
+    btnStop.addEventListener('click', function(){ stopSound(s.id); });
+    btnDel.addEventListener('click', function(){
+      stopSound(s.id, 0.05);
+      var toDelete = null; for (var i=0;i<sounds.length;i++){ if (sounds[i].id===s.id){ toDelete=sounds[i]; break; } }
+      sounds = sounds.filter(function(x){ return x.id !== s.id; });
+      removeFromShuffle('Allgemein', s.id); removeFromShuffle('Heim', s.id); removeFromShuffle('Gast', s.id);
+      if (currentPlayingId===s.id) currentPlayingId = null;
+      saveJSON(LS_SOUNDS, sounds); saveJSON(LS_SHUFFLE, shuffleState);
+      if (toDelete && toDelete.type==='data' && String(toDelete.source||'').indexOf('idb:')===0){
+        idbDelete(String(toDelete.source).slice(4));
+      }
+      renderList(); updateShuffleStatus();
+    });
+
+    card.appendChild(meta); card.appendChild(actions);
+    return card;
+  }
+
+  function renderList(){
+    listEl.innerHTML='';
+    listEl.classList.toggle('compact', !!options.compact);
+
+    var visible = getVisibleSounds();
+
+    // Aktueller Track nach oben
+    if (currentPlayingId){
+      var idx = -1;
+      for (var i=0;i<visible.length;i++){ if (visible[i].id===currentPlayingId){ idx=i; break; } }
+      if (idx>0){
+        var playingItem = visible.splice(idx,1)[0];
+        visible.unshift(playingItem);
+      }
+    }
+
+    if (!visible.length){
+      var empty = document.createElement('div'); empty.className='muted'; empty.textContent='Keine Treffer – Filter anpassen oder zurücksetzen.';
+      listEl.appendChild(empty);
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    for (var j=0;j<visible.length;j++){ frag.appendChild(addCard(visible[j])); }
+    listEl.appendChild(frag);
+  }
+
+  function mkBtn(label, cls, title){
+    var b = document.createElement('button'); b.className = 'btn '+cls; b.textContent=label; if (title) b.title=title; return b;
+  }
+
+  function updateError(id, text){
+    var sel = '.card[data-id="'+cssEscape(id)+'"] .error';
+    var el = listEl.querySelector(sel);
+    if (el) el.textContent = text || '';
+  }
+
+  function updateLoopAll(){
+    players.forEach(function(p){
+      if (p && p.audio) p.audio.loop = !!options.loop;
+    });
+  }
+
+  function getCurrentPlayingId(){
+    if (currentPlayingId){
+      var p = players.get(currentPlayingId);
+      if (p && p.audio && !p.audio.paused && !p.audio.ended) return currentPlayingId;
+    }
+    var found = null;
+    players.forEach(function(p,id){
+      if (!found && p && p.audio && !p.audio.paused && !p.audio.ended) found = id;
+    });
+    if (found) currentPlayingId = found; else currentPlayingId = null;
+    return currentPlayingId;
+  }
+
+  function playSound(id, opts){
+    opts = opts || {};
+    var viaRandom = !!opts.viaRandom;
+
+    var s = null; for (var i=0;i<sounds.length;i++){ if (sounds[i].id===id){ s=sounds[i]; break; } }
+    if (!s) return Promise.resolve(false);
+
+    if (options.single){
+      players.forEach(function(p, otherId){
+        if (otherId!==id && p && p.audio && !p.audio.paused && !p.audio.ended){ stopSound(otherId); }
+      });
+    }
+
+    var p = players.get(id); if (!p){ p={}; players.set(id,p); }
+    var audio = p.audio;
+    if (!audio){
+      audio = new Audio(); audio.preload='auto'; audio.loop=!!options.loop; audio.playsInline=true; p.audio=audio;
+
+      audio.addEventListener('error', function(){
+        var err = audio.error; var msg='Fehler beim Abspielen.';
+        if (err){
+          var map = {1:'Abbruch (MEDIA_ERR_ABORTED)', 2:'Netzwerkfehler (MEDIA_ERR_NETWORK)', 3:'Decoderfehler (MEDIA_ERR_DECODE)', 4:'Quelle nicht unterstützt (MEDIA_ERR_SRC_NOT_SUPPORTED)'};
+          msg = map[err.code] || msg;
+          try{
+            var u = new URL(audio.src);
+            if (u.hostname.indexOf('dropboxusercontent.com')>=0 && u.pathname.indexOf('/scl/fi/')>=0 && !u.searchParams.has('rlkey')){
+              msg += ' – Hinweis: Dieser Dropbox-/scl/-Link benötigt den Parameter "rlkey". Bitte den Original-Teilen-Link verwenden.';
+            }
+          }catch(e){}
+        }
+        updateError(id, msg);
+      });
+      audio.addEventListener('ended', function(){
+        updateError(id, '');
+        if (currentPlayingId===id){ currentPlayingId=null; renderList(); updateShuffleStatus(); }
+      });
+    }
+
+    if (viaRandom) audio.loop=false;
+
+    var revokeAfterStop = false;
+    function setSrcAndPlay(){
+      try{ audio.load(); }catch(e){}
+      return ensureAudioContext().then(function(){
+        try{ if (ctx && ctx.state==='suspended'){ ctx.resume(); } }catch(e){}
+        return audio.play();
+      })["catch"](function(){
+        try{ audio.currentTime = 0.01; }catch(e){}
+        return audio.play()["catch"](function(){ updateError(id,'Konnte nicht starten. Eventuell iOS-Freigabe erforderlich.'); return Promise.reject(); });
+      });
+    }
+
+    var setSrcPromise;
+    if (s.type==='data'){
+      setSrcPromise = (function(){
+        if (String(s.source||'').indexOf('idb:')===0 && idbAvailable){
+          var blobId = String(s.source).slice(4);
+          return idbGet(blobId).then(function(blob){
+            if (!blob){ updateError(id,'Lokale Datei nicht mehr vorhanden.'); return Promise.reject(); }
+            var blobUrl = URL.createObjectURL(blob);
+            if (p.blobUrl){ try{ URL.revokeObjectURL(p.blobUrl); }catch(e){} }
+            p.blobUrl = blobUrl; audio.src = blobUrl; audio.type = blob.type || ''; revokeAfterStop = true;
+          });
+        } else {
+          return dataURLToBlob(s.source).then(function(res){
+            var blobUrl = URL.createObjectURL(res.blob);
+            if (p.blobUrl){ try{ URL.revokeObjectURL(p.blobUrl); }catch(e){} }
+            p.blobUrl = blobUrl; audio.src = blobUrl; audio.type = res.mime || ''; revokeAfterStop = true;
+          });
+        }
+      })();
+    } else {
+      setSrcPromise = Promise.resolve().then(function(){ audio.src = normalizeDropboxLink(s.source); });
+    }
+
+    return setSrcPromise.then(setSrcAndPlay).then(function(){
+      if (!p.connected){
+        return ensureAudioContext().then(function(){
+          try{
+            if (!p.sourceNode){ p.sourceNode = ctx.createMediaElementSource(audio); }
+            p.gainNode = ctx.createGain(); p.gainNode.gain.setValueAtTime(1.0, ctx.currentTime);
+            p.sourceNode.connect(p.gainNode).connect(ctx.destination);
+            p.connected = true; p.usingVolumeFallback = false; updateCorsBanner();
+          }catch(e){
+            p.connected=false; p.usingVolumeFallback=true; updateCorsBanner();
+          }
+          updateError(id,''); p.revokeAfterStop=revokeAfterStop;
+          currentPlayingId = id; renderList(); updateShuffleStatus();
+          return true;
+        });
+      } else {
+        try{
+          if (p.sourceNode && (!p.gainNode || !p.gainNode.context)){ p.gainNode = ctx.createGain(); p.gainNode.gain.setValueAtTime(1.0, ctx.currentTime); p.sourceNode.connect(p.gainNode).connect(ctx.destination); }
+          p.usingVolumeFallback=false; updateCorsBanner();
+        }catch(e){ p.usingVolumeFallback=true; updateCorsBanner(); }
+        updateError(id,''); p.revokeAfterStop=revokeAfterStop;
+        currentPlayingId = id; renderList(); updateShuffleStatus();
+        return true;
+      }
+    })["catch"](function(){ return false; });
+  }
+
+  function stopSound(id, customFadeSec){
+    var p = players.get(id); if (!p || !p.audio) return;
+    var audio = p.audio;
+    var fadeSec = (typeof customFadeSec==='number') ? customFadeSec : (options.fade!=null?options.fade:0);
+
+    if (p.sourceNode && p.gainNode && ctx && !p.usingVolumeFallback){
+      try{
+        var now = ctx.currentTime; var g = p.gainNode.gain;
+        var current = clamp(g.value || 1.0, 0.0001, 1.0);
+        try{ g.cancelScheduledValues(now); }catch(e){}
+        g.setValueAtTime(current, now);
+        try{ g.exponentialRampToValueAtTime(0.0001, now + fadeSec); }catch(e){ g.linearRampToValueAtTime(0.0001, now + fadeSec); }
+        window.setTimeout(function(){ doStopCleanup(id); }, Math.max(10, fadeSec*1000 + 40));
+      }catch(e){
+        volumeFadeFallback();
+      }
+    } else {
+      volumeFadeFallback();
+    }
+
+    if (currentPlayingId===id){ currentPlayingId = null; renderList(); updateShuffleStatus(); }
+
+    function volumeFadeFallback(){
+      var steps = Math.max(1, Math.floor(fadeSec * 30));
+      var step = (audio.volume || 1) / steps;
+      var i=0;
+      var t = window.setInterval(function(){
+        audio.volume = clamp((audio.volume || 0) - step, 0, 1);
+        if (++i >= steps){
+          clearInterval(t); doStopCleanup(id); audio.volume = 1;
+        }
+      }, 1000/30);
+    }
+  }
+
+  function doStopCleanup(id){
+    var p = players.get(id); if (!p || !p.audio) return;
+    try{ p.audio.pause(); }catch(e){}
+    try{ p.audio.currentTime = 0; }catch(e){}
+    if (p.gainNode){ try{ p.gainNode.disconnect(); }catch(e){} try{ p.gainNode.gain.setValueAtTime(1.0, ctx ? ctx.currentTime : 0); }catch(e){} p.gainNode=null; }
+    p.connected=false;
+    if (p.revokeAfterStop && p.blobUrl){ try{ URL.revokeObjectURL(p.blobUrl); }catch(e){} p.blobUrl=null; p.revokeAfterStop=false; }
+  }
+
+  function stopAll(immediate){
+    players.forEach(function(_, id){ stopSound(id, immediate?0.01:undefined); });
+  }
+
+  // CORS-Banner (einheitlich, spieltag-aware)
+  function updateCorsBanner(){
+    var anyFallback = false;
+    players.forEach(function(p){ if (p && p.usingVolumeFallback) anyFallback = true; });
+    var showPref = (!uiState.spieltag || !!uiState.prefs.cors);
+    corsBanner.classList.toggle('show', !!anyFallback && showPref);
+  }
+
+  function applyOptionsToUI(){
+    chkSingle.checked = !!options.single;
+    chkLoop.checked   = !!options.loop;
+    chkCompact.checked= !!options.compact;
+    fadeInput.value   = Number(options.fade!=null?options.fade:2.0).toFixed(1);
+    listEl.classList.toggle('compact', !!options.compact);
+    setActiveFolder(options.activeFolder || 'Allgemein', true);
+    updateLoopAll();
+    saveJSON(LS_OPTS, options);
+  }
+
+  function migratePrev(){
+    try{
+      var prevKeys = ['soundboard_sounds_v3','soundboard_sounds_v2','soundboard_sounds_v1'];
+      for (var i=0;i<prevKeys.length;i++){
+        var txt = localStorage.getItem(prevKeys[i]);
+        if (txt){
+          var arr = JSON.parse(txt);
+          if (Array.isArray(arr)){
+            for (var j=0;j<arr.length;j++){ if (!arr[j].folders) arr[j].folders=['Allgemein']; }
+            localStorage.setItem(LS_SOUNDS, JSON.stringify(arr));
+            for (var k=0;k<prevKeys.length;k++) localStorage.removeItem(prevKeys[k]);
+            return arr;
+          }
+        }
+      }
+    }catch(e){}
+    return null;
+  }
+
+  function fileToDataURL(file){
+    return new Promise(function(resolve,reject){
+      var fr = new FileReader();
+      fr.onerror = function(){ reject(new Error('Lesefehler')); };
+      fr.onload  = function(){ resolve(String(fr.result)); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function dataURLToBlob(dataURL){
+    return new Promise(function(resolve, reject){
+      var m = /^data:([^;,]+)?(;base64)?,(.*)$/i.exec(dataURL||'');
+      if (!m){ reject(new Error('keine Data-URL')); return; }
+      var mime = m[1] || 'application/octet-stream';
+      var isB64 = !!m[2];
+      var data = m[3] || '';
+      var bytes;
+      if (isB64){
+        var binStr = atob(data); bytes = new Uint8Array(binStr.length);
+        for (var i=0;i<binStr.length;i++) bytes[i] = binStr.charCodeAt(i);
+      } else {
+        var decoded = decodeURIComponent(data.replace(/\+/g,'%20'));
+        bytes = new TextEncoder().encode(decoded);
+      }
+      resolve({ blob:new Blob([bytes], {type:mime}), mime:mime });
+    });
+  }
+
+  // Dropbox-Link normalisieren
+  function normalizeDropboxLink(input){
+    var str = (input||'').trim(); if (!str) return str;
+    try{
+      var u = new URL(str);
+      if (u.hostname.slice(-11)==='dropbox.com') u.hostname = 'dl.dropboxusercontent.com';
+      if (u.hostname==='dl.dropbox.com') u.hostname = 'dl.dropboxusercontent.com';
+      var toRemove = ['dl','st','preview','e','utm_source','utm_medium','utm_campaign','t','fbclid','m','token'];
+      for (var i=0;i<toRemove.length;i++) u.searchParams["delete"](toRemove[i]);
+      u.searchParams.set('raw','1'); u.hash='';
+      return u.origin + u.pathname + (u.searchParams.toString()?('?'+u.searchParams.toString()):'');
+    }catch(e){
+      var url = str.replace(/^https?:\/\/(www\.)?dropbox\.com/i,'https://dl.dropboxusercontent.com').replace(/^https?:\/\/dl\.dropbox\.com/i,'https://dl.dropboxusercontent.com');
+      var parts = url.split('#')[0].split('?'); var base = parts[0]; var query = parts[1]||''; var params = new URLSearchParams(query);
+      ['dl','st','preview','e','utm_source','utm_medium','utm_campaign','t','fbclid','m','token'].forEach(function(k){ params["delete"](k); });
+      params.set('raw','1'); var qs = params.toString(); return base + (qs?('?'+qs):'');
+    }
+  }
+
+  function guessNameFromURL(u){
+    try{
+      var url = new URL(u); var path = url.pathname.split('/').filter(Boolean); var last = path[path.length-1]||'';
+      return decodeURIComponent(last.replace(/\.[^/.]+$/,''));
+    }catch(e){ return ''; }
+  }
+
+  function genId(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+
+  // --- Ordner / Sichtbarkeit / Sortierung ---
+  function getActiveFolder(){ return FOLDERS.indexOf(options.activeFolder)>=0 ? options.activeFolder : 'Allgemein'; }
+  function setActiveFolder(folder, skipSave){
+    if (FOLDERS.indexOf(folder)<0) folder='Allgemein';
+    options.activeFolder = folder;
+    lblActiveFolder.textContent = folder;
+    var tabs = document.querySelectorAll('#folderTabs .tab');
+    for (var i=0;i<tabs.length;i++){ tabs[i].classList.toggle('active', tabs[i].dataset.folder===folder); }
+    if (!skipSave) saveJSON(LS_OPTS, options);
+    sanitizeShuffle(); renderList(); updateShuffleStatus(); updateAddEnabledUI();
+  }
+  function updateAddEnabledUI(){
+    var enabled = (getActiveFolder()==='Allgemein');
+    nameInput.disabled = !enabled;
+    urlInput.disabled  = !enabled;
+    document.getElementById('btnAddUrl').disabled  = !enabled;
+    document.getElementById('btnAddFile').disabled = !enabled;
+    uploadHint.textContent = enabled ? '' : 'Hochladen nur im Ordner „Allgemein“. Zum Kopieren nutze die H/G-Buttons bei den Einträgen.';
+  }
+
+  function getVisibleSounds(){
+    var folder = getActiveFolder();
+    var q = normalizeText(searchTerm);
+    var filtered = sounds.filter(function(s){ return (s.folders||[]).indexOf(folder)>=0; })
+      .filter(function(s){
+        if (!q) return true;
+        var hay = normalizeText(s.name + ' ' + (s.type==='data' ? '' : s.source));
+        return hay.indexOf(q)>=0;
+      })
+      .sort(function(a,b){ return a.name.localeCompare(b.name,'de',{sensitivity:'base'}); });
+    return filtered;
+  }
+  function getVisibleIDs(){ return getVisibleSounds().map(function(s){ return s.id; }); }
+
+  // --- Ordner-Kopieren / Entfernen ---
+  function addToFolder(id, folder){
+    if (folder==='Allgemein') return;
+    var s = null; for (var i=0;i<sounds.length;i++){ if (sounds[i].id===id){ s=sounds[i]; break; } }
+    if (!s) return;
+    s.folders = s.folders || ['Allgemein'];
+    if (s.folders.indexOf(folder)<0){
+      s.folders.push(folder);
+      saveJSON(LS_SOUNDS, sounds);
+      addToShuffleIfMissing(folder, id);
+      saveJSON(LS_SHUFFLE, shuffleState);
+      renderList(); updateShuffleStatus();
+    }
+  }
+  function removeFromFolder(id, folder){
+    if (folder==='Allgemein') return;
+    var s = null; for (var i=0;i<sounds.length;i++){ if (sounds[i].id===id){ s=sounds[i]; break; } }
+    if (!s) return;
+    s.folders = (s.folders||['Allgemein']).filter(function(f){ return f!==folder; });
+    saveJSON(LS_SOUNDS, sounds);
+    removeFromShuffle(folder, id);
+    saveJSON(LS_SHUFFLE, shuffleState);
+    renderList(); updateShuffleStatus();
+  }
+
+  // --- Shuffle ---
+  function sanitizeShuffle(){
+    for (var fi=0; fi<FOLDERS.length; fi++){
+      var f = FOLDERS[fi];
+      var idsFolder = {}; for (var i=0;i<sounds.length;i++){ if ((sounds[i].folders||[]).indexOf(f)>=0) idsFolder[sounds[i].id]=1; }
+      var arr = shuffleState[f] || [];
+      var cleaned = [];
+      for (var j=0;j<arr.length;j++){ if (idsFolder[arr[j]]) cleaned.push(arr[j]); }
+      shuffleState[f] = cleaned;
+    }
+    saveJSON(LS_SHUFFLE, shuffleState);
+  }
+  function addToShuffleIfMissing(folder, id){
+    if (!shuffleState[folder]) shuffleState[folder]=[];
+    if (shuffleState[folder].indexOf(id)<0) shuffleState[folder].push(id);
+  }
+  function removeFromShuffle(folder, id){
+    if (!shuffleState[folder]) return;
+    shuffleState[folder] = shuffleState[folder].filter(function(x){ return x!==id; });
+  }
+
+  function randomPlay(){
+    var folder = getActiveFolder();
+    var visible = getVisibleIDs();
+    if (!visible.length){ flashInfo('Keine sichtbaren Jingles.'); return; }
+
+    var bag = shuffleState[folder] || [];
+    var candidates = bag.filter(function(id){ return visible.indexOf(id)>=0; });
+    if (!candidates.length){
+      shuffleState[folder] = visible.slice();
+      saveJSON(LS_SHUFFLE, shuffleState);
+      bag = shuffleState[folder];
+      candidates = bag.slice();
+      if (!candidates.length){ flashInfo('Keine Kandidaten verfügbar.'); return; }
+    }
+
+    var pickIndex = Math.floor(Math.random()*candidates.length);
+    var pickId = candidates[pickIndex];
+
+    var removeIndexInBag = shuffleState[folder].indexOf(pickId);
+    if (removeIndexInBag>=0){ shuffleState[folder].splice(removeIndexInBag,1); saveJSON(LS_SHUFFLE, shuffleState); }
+
+    playSound(pickId, {viaRandom:true}).then(function(started){
+      if (started){ updateShuffleStatus(); return; }
+      var others = candidates.filter(function(id){ return id!==pickId; });
+      (function tryNext(idx){
+        if (idx>=others.length){ flashInfo('Kein zufälliger Track konnte gestartet werden.'); updateShuffleStatus(); return; }
+        var nextId = others[idx];
+        var pos = shuffleState[folder].indexOf(nextId);
+        if (pos>=0){ shuffleState[folder].splice(pos,1); saveJSON(LS_SHUFFLE, shuffleState); }
+        playSound(nextId, {viaRandom:true}).then(function(ok){ if (!ok) tryNext(idx+1); else updateShuffleStatus(); });
+      })(0);
+    });
+  }
+
+  // --- Statusanzeige ---
+  function updateShuffleStatus(){
+    var folder = getActiveFolder();
+    var visible = getVisibleIDs();
+    var bag = shuffleState[folder] || [];
+    var left = 0;
+    for (var i=0;i<bag.length;i++){ if (visible.indexOf(bag[i])>=0) left++; }
+    shuffleStatusEl.textContent = 'Rest: ' + left;
+  }
+
+  // --- Decode helper (Spec) ---
+  function decodeAudioDataSafe(audioCtx, arrayBuffer){
+    return new Promise(function(resolve,reject){
+      try{
+        var p = audioCtx.decodeAudioData(arrayBuffer, function(buf){ resolve(buf); }, function(err){ reject(err); });
+        if (p && typeof p.then==='function'){ p.then(resolve)["catch"](reject); }
+      }catch(e){ reject(e); }
+    });
+  }
+
+})();
+</script>
+
+<!--
+SCHNELLSTART
+• Neuer ⚽ Spieltag-Schalter in der Kopfzeile blendet Admin-Bereiche aus.
+• „UI anpassen“: wähle, was im Spieltag sichtbar bleibt (Standard: nur Fade-Dauer bleibt sichtbar).
+• Shuffle-Leiste direkt über Suche; Suche direkt über Liste.
+• In „Allgemein“: kompakte Ordner-Kopierbuttons H (Heim) / G (Gast). In Unterordnern: „– Entfernen“.
+-->
+</body>
+</html>
